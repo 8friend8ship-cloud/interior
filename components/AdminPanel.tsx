@@ -15,6 +15,9 @@ import {
 } from '../services/geminiService';
 import { PriceSuggestion, VerifiedContractor, UnitPrice, LaborSuggestion, MaterialDatabaseItem } from '../types';
 
+import { deviceFiles } from '../utils/deviceFile.mjs';
+const localArchive = deviceFiles('interior','admin-backup',16*1024*1024);
+
 interface AdminPanelProps {
   onClose: () => void;
   initialAddress?: string;
@@ -131,7 +134,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onClose, initialAddress 
   }, [initialAddress]);
 
   // --- Backup (Export) Logic with "Save As" Fallback ---
-  const handleExportData = async () => {
+  const handleExportData = async (device=false) => {
       const backupData = {
           timestamp: new Date().toISOString(),
           version: '1.0',
@@ -144,11 +147,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onClose, initialAddress 
           }
       };
 
-      const dataStr = JSON.stringify(backupData, null, 2);
+      let dataStr = JSON.stringify(backupData, null, 2);
+      if(device){
+          if(!confirm('같은 사이트와 브라우저 프로필 전용입니다. 사이트 데이터를 지우면 키도 삭제됩니다. 기기 전용 사본을 저장할까요?'))return;
+          try{dataStr=await localArchive.seal(dataStr)}
+          catch{alert('기기 전용 백업에 실패했습니다. 현재 데이터는 유지됩니다.');return}
+      }
       const now = new Date();
       const dateStr = now.toISOString().split('T')[0];
       const timeStr = now.toTimeString().split(' ')[0].replace(/:/g, '').substring(0,4);
-      const fileName = `johnson_backup_${dateStr}_${timeStr}.json`;
+      const fileName = `johnson_backup_${dateStr}_${timeStr}${device?'.device':''}.json`;
 
       const triggerLegacyDownload = () => {
           const blob = new Blob([dataStr], { type: "application/json" });
@@ -159,11 +167,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onClose, initialAddress 
           document.body.appendChild(link);
           link.click();
           document.body.removeChild(link);
-          URL.revokeObjectURL(url);
+          setTimeout(()=>URL.revokeObjectURL(url),30000);
       };
 
       // @ts-ignore
       const supportsFileSystemAccess = 'showSaveFilePicker' in window;
+      if(device){triggerLegacyDownload();return}
 
       if (supportsFileSystemAccess) {
           try {
@@ -203,9 +212,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onClose, initialAddress 
       if (!file) return;
 
       const reader = new FileReader();
-      reader.onload = (e) => {
+      reader.onload = async (e) => {
           try {
-              const json = JSON.parse(e.target?.result as string);
+              const v = JSON.parse(e.target?.result as string);
+              const json = v?.schema===localArchive.schema ? JSON.parse(await localArchive.open(v)) : v;
               if (!json.timestamp || !json.data) {
                   throw new Error("Invalid format");
               }
@@ -645,7 +655,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onClose, initialAddress 
         <h2 className="text-xl font-bold flex items-center gap-2">
           ⚙️ 관리자 설정 패널
         </h2>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
             <button 
                 onClick={handleImportClick} 
                 className="px-3 py-1.5 bg-gray-700 text-gray-200 text-xs font-bold rounded hover:bg-gray-600 flex items-center gap-1 border border-gray-600"
@@ -661,7 +671,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onClose, initialAddress 
                 className="hidden" 
             />
             <button 
-                onClick={handleExportData} 
+                type="button" data-testid="device-interior" onClick={()=>handleExportData(true)}
+                className="px-3 py-1.5 bg-gray-700 text-gray-200 text-xs font-bold rounded hover:bg-gray-600"
+            >기기 전용 저장</button>
+            <button
+                onClick={()=>handleExportData()} 
                 className="px-3 py-1.5 bg-blue-600 text-white text-xs font-bold rounded hover:bg-blue-700 flex items-center gap-1 shadow-md"
                 title="현재 설정(자재, 단가, 인건비)을 파일로 저장합니다"
             >
