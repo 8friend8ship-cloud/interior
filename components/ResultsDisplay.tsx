@@ -155,7 +155,8 @@ export const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
               return (
                 <div className="animate-fade-in pt-4">
                     <div className="flex justify-between items-center mb-4 px-1">
-                        <h2 className="text-xl font-bold text-gray-900">🧱 자재 & 쇼핑 리스트</h2>
+                        <div><h2 className="text-xl font-bold text-gray-900">🧱 자재 & 쇼핑 리스트</h2>
+                        <a className="inline-block py-2 text-sm font-semibold text-teal-800 underline" href="https://kfood-zeta.vercel.app/shop5.html?app=interior" target="_blank" rel="noopener noreferrer">싱크대 수전 · 한국 쇼핑 메모 ↗</a></div>
                         <span className="text-xs text-gray-500 bg-gray-100 px-2 py-1 rounded">※ 예산은 시장 상황에 따라 변동될 수 있습니다.</span>
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
